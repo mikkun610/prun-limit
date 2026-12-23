@@ -1,0 +1,143 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<title>指値の約定確率</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@600;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#16191c);--ink:light-dark(#111417,#eef1f3);--mut:light-dark(#5b6670,#9aa6b0);--pan:light-dark(#d5dbe0,#23282d);--line:light-dark(#b9c2c9,#3a4148);--red:#e8251a;--acc:light-dark(#1f4e79,#7fb3e6);--fill:light-dark(rgba(31,78,121,.14),rgba(127,179,230,.18))}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+body[data-side=sell]{--acc:light-dark(#8a4b00,#f0b061);--fill:light-dark(rgba(138,75,0,.13),rgba(240,176,97,.18))}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+body[data-side=buy] .only-sell,body[data-side=sell] .only-buy{display:none!important}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
+h1,h2{font-family:"Inter Tight",Inter,sans-serif;line-height:1.05;margin:0}
+h1{font-size:clamp(26px,5vw,40px)}h2{font-size:20px;margin-bottom:10px}
+.wrap{max-width:1100px;margin:0 auto;padding:16px}
+header{background:var(--pan)}header p{margin:6px 0 0;color:var(--mut);font-size:15px}
+.grid{display:grid;grid-template-columns:minmax(0,340px) minmax(0,1fr);gap:20px;align-items:start}
+@media(max-width:800px){.grid{grid-template-columns:minmax(0,1fr)}}
+.ctl{display:grid;gap:12px}
+label{display:grid;gap:4px;font-size:14px;color:var(--mut)}
+input,select{font:16px Inter,sans-serif;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:6px;min-height:44px;padding:8px 10px;width:100%}
+:focus-visible{outline:3px solid var(--acc);outline-offset:1px}
+.seg{display:flex;border:1px solid var(--line);border-radius:8px;overflow:hidden}
+.seg label{flex:1;display:block;color:var(--ink);font-size:15px;position:relative}
+.seg input{position:absolute;opacity:0;width:1px;height:1px}
+.seg span{display:flex;align-items:center;justify-content:center;min-height:44px;padding:6px 8px;text-align:center;cursor:pointer;line-height:1.2}
+.seg label+label span{border-left:1px solid var(--line)}
+.seg input:checked+span{background:var(--acc);color:var(--bg);font-weight:600}
+.seg input:focus-visible+span{outline:3px solid var(--acc);outline-offset:-3px}
+.side span{min-height:52px;font:600 18px "Inter Tight",sans-serif}
+.row2{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px}
+.lbl{font-size:14px;color:var(--mut);margin-bottom:4px}
+details{border-top:1px solid var(--line);padding-top:4px}
+summary{cursor:pointer;min-height:44px;display:flex;align-items:center;font-weight:600}
+details .ctl{padding-bottom:8px}
+.hero{background:var(--pan);border-radius:8px;padding:14px 16px;margin-bottom:12px}
+.hero span{font-size:14px;color:var(--mut)}
+.hero b{display:block;font:700 40px/1.1 "Inter Tight",sans-serif;color:var(--acc)}
+.big{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:1px;background:var(--line);border:1px solid var(--line);margin-bottom:12px}
+.big div{background:var(--bg);padding:10px 12px}.big b{display:block;font:700 24px/1.15 "Inter Tight",sans-serif}.big span{font-size:13px;color:var(--mut)}
+svg{width:100%;height:300px;display:block;background:var(--pan);border-radius:6px}
+svg text{font:12px Inter,sans-serif;fill:var(--mut)}
+table{border-collapse:collapse;width:100%;font-size:15px}th,td{padding:8px 6px;border-bottom:1px solid var(--line);text-align:right}th:first-child,td:first-child{text-align:left}
+.note{font-size:13px;color:var(--mut)}.warn{color:var(--red);font-weight:600;font-size:14px;margin:4px 0}
+section{margin-top:24px}
+.scroll{overflow-x:auto}
+</style>
+</head>
+<body data-side="buy">
+<header><div class="wrap">
+<h1>指値の約定確率</h1>
+<p>品・数量・期限を入れると、おすすめの指値と約定する確率が出ます。</p>
+</div></header>
+<main class="wrap">
+<div class="grid">
+<form class="ctl" id="f" autocomplete="off">
+<div class="seg side" role="radiogroup" aria-label="買うか売るか">
+<label><input type="radio" name="side" id="side_buy" value="buy" checked><span>買う</span></label>
+<label><input type="radio" name="side" id="side_sell" value="sell"><span>売る</span></label>
+</div>
+<label>品<select id="tk"><option value="">読み込み中…</option></select></label>
+<div id="manual" class="ctl" hidden>
+<div class="row2"><label>基準価格<input id="mref" type="number" step="any" value="1000" inputmode="decimal"></label><label>1日の値幅 %<input id="mrng" type="number" step="0.1" value="6.3" inputmode="decimal"></label></div>
+<label>日ごとの値動き %<input id="mvol" type="number" step="0.1" value="3.6" inputmode="decimal"></label>
+</div>
+<div class="row2">
+<label>数量<input id="qty" type="number" min="0" step="1" value="0" inputmode="numeric"></label>
+<label>期限（日）<input id="days" type="number" min="0.5" max="14" step="0.5" value="3" inputmode="decimal"></label>
+</div>
+<label class="only-buy">今の最良売り（ask）<input id="ask" type="number" step="any" placeholder="空なら前の日の高値" inputmode="decimal"></label>
+<label class="only-sell">今の最良買い（bid）<input id="bid" type="number" step="any" placeholder="空なら前の日の安値" inputmode="decimal"></label>
+
+<div class="only-buy">
+<div class="lbl">決め方</div>
+<div class="seg" role="radiogroup" aria-label="買いの決め方">
+<label><input type="radio" name="bmode" id="bm_ev" value="ev" checked><span>期待費用が最小</span></label>
+<label><input type="radio" name="bmode" id="bm_prob" value="prob"><span>目標の確率</span></label>
+</div>
+</div>
+<div class="only-sell">
+<div class="lbl">決め方</div>
+<div class="seg" role="radiogroup" aria-label="売りの決め方">
+<label><input type="radio" name="smode" id="sm_prob" value="prob" checked><span>目標の確率</span></label>
+<label><input type="radio" name="smode" id="sm_money" value="money"><span>欲しい金額</span></label>
+<label><input type="radio" name="smode" id="sm_ev" value="ev"><span>期待収入が最大</span></label>
+</div>
+</div>
+<label id="l_target">目標の確率 %<input id="target" type="number" min="5" max="99" step="1" value="80" inputmode="numeric"></label>
+<label id="l_money">欲しい金額（全量が売れたとき）<input id="money" type="number" min="0" step="any" placeholder="例 300000" inputmode="decimal"></label>
+
+<details id="more">
+<summary>詳しい設定（任意）</summary>
+<div class="ctl">
+<label>自分で考えた指値を確かめる<input id="price" type="number" step="any" placeholder="空ならおすすめの指値" inputmode="decimal"></label>
+<label class="only-buy">買えなかったら、なしで出荷する：1個あたりの損<input id="loss" type="number" min="0" step="any" placeholder="空なら期限に ask で買う" inputmode="decimal"></label>
+<label class="only-sell">売れ残ったら、持ち続ける：1個の値打ち<input id="keep" type="number" min="0" step="any" placeholder="空なら期限に bid で売る" inputmode="decimal"></label>
+<label>止まるお金の重み %/日<input id="rate" type="number" min="0" step="0.05" value="0" inputmode="decimal"></label>
+<p class="note">期限で注文を取り消し、残りは<span class="only-buy">安いほう</span><span class="only-sell">高いほう</span>で片づけるとして計算します。損・値打ち・重みは記録から決められないので、分かるときだけ入れてください。</p>
+</div>
+</details>
+<p class="note" id="info"></p>
+</form>
+
+<div>
+<div class="hero"><span id="o_rec_l">おすすめの指値</span><b id="o_rec">–</b></div>
+<div id="msg"></div>
+<div class="big">
+<div><span>期限までに全量約定する確率</span><b id="o_p">–</b></div>
+<div><span>止まる平均日数</span><b id="o_lock">–</b></div>
+<div><span class="only-buy">1個あたりの期待費用</span><span class="only-sell">1個あたりの期待収入</span><b id="o_ev">–</b></div>
+<div><span class="only-buy">今すぐ ask で買うより得（全量）</span><span class="only-sell">今すぐ bid に売るより得（全量）</span><b id="o_gain">–</b></div>
+</div>
+<p class="note" id="o_alt"></p>
+<svg id="ch" role="img" aria-label="値段ごとの約定確率の曲線"></svg>
+<p class="note">実線：その値段で期限までに全量約定する確率。塗り：期限までの<span class="only-buy">最安値</span><span class="only-sell">最高値</span>がどこに来るかの分布（正規分布）。赤い線はこの指値。</p>
+</div>
+</div>
+
+<section>
+<h2>期限と確率ごとの指値</h2>
+<div class="scroll"><table id="tbl"></table></div>
+</section>
+<section>
+<details>
+<summary>このページの読み方</summary>
+<p class="only-buy">期待費用が最小：約定すれば指値で、しなければ期限に ask（またはなしで出荷）で片づけるとして、1個あたりの費用の見込みがいちばん小さい指値です。約定しないのは値上がりしたときに偏るので、期限の ask はその分高く見積もっています。過去の記録では、80%の指値より0.1〜0.6%安く買えました。</p>
+<p class="only-sell">売りは目標の確率か欲しい金額で決めるのがおすすめです。過去の記録では、期待収入が最大の指値は80%の指値より0.5〜0.9%悪い結果でした（原因は分かっていません）。</p>
+<p>基準価格は直近7日の平均約定価格です。確率は品ごとの値動きと全品に共通の式を混ぜたもので、品の記録が増えるほど品ごとの比重が上がります（30日で半々）。数量は、自分の指値より不利な値段で約定した量が自分に回ってきたとみなして数えます。</p>
+<p class="note" id="calib"></p>
+<p class="note" id="model"></p>
+</details>
+</section>
+</main>
+<script src="model.js"></script>
+<script src="data.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
